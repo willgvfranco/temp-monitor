@@ -35,9 +35,8 @@ sealed class MainForm : Form
     StreamWriter? _log;
     Font? _bold;
 
-    public MainForm()
-    {
-        _metrics =
+    /// <summary>The table rows, in display order (index 0 = CPU temp, 4 = GPU temp are used by the tray).</summary>
+    internal static List<Metric> CreateMetrics() =>
         [
             // Names cover Intel ("CPU Package", "Core Max") and AMD Ryzen ("Core (Tctl/Tdie)", "Package").
             new("CPU temperatura (package)", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "CPU Package", "Core (Tctl/Tdie)", "Core (Tctl)", "Core (Tdie)", "Core Max", "Core Average"), 80, 92),
@@ -49,6 +48,10 @@ sealed class MainForm : Form
             new("GPU uso", "%", c => Pick(c, Gpus, SensorType.Load, false, "GPU Core", "D3D 3D"), 70, 90),
             new("GPU consumo", "W", c => Pick(c, Gpus, SensorType.Power, false, "GPU Package", "GPU Power", "GPU Core"), 80, 120),
         ];
+
+    public MainForm()
+    {
+        _metrics = CreateMetrics();
         _min = new double?[_metrics.Count];
         _max = new double?[_metrics.Count];
 
@@ -106,37 +109,11 @@ sealed class MainForm : Form
         Tick();
     }
 
-    static readonly HardwareType[] Cpu = [HardwareType.Cpu];
+    static readonly HardwareType[] Cpu = SensorPicker.Cpu;
+    static readonly HardwareType[] Gpus = SensorPicker.Gpus;
 
-    // Dedicated GPUs first, so a laptop with NVIDIA/AMD + integrated graphics shows the dedicated one.
-    static readonly HardwareType[] Gpus = [HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel];
-
-    /// <summary>
-    /// Finds a sensor by name, trying each hardware type in order. With <paramref name="fallbackMax"/>,
-    /// when no name matches it takes the hottest sensor of that kind (covers chips with unknown names).
-    /// </summary>
-    static ISensor? Pick(IComputer c, HardwareType[] types, SensorType sensorType, bool fallbackMax, params string[] names)
-    {
-        foreach (var type in types)
-        {
-            var sensors = c.Hardware.Where(h => h.HardwareType == type)
-                .SelectMany(h => h.Sensors.Concat(h.SubHardware.SelectMany(s => s.Sensors)))
-                .Where(s => s.SensorType == sensorType && s.Value.HasValue)
-                // Without the PawnIO driver, CPU power reads as a fake 0 W: treat it as missing.
-                .Where(s => sensorType != SensorType.Power || s.Value > 0)
-                // Intel's "Distance to TjMax" is a margin, not a temperature.
-                .Where(s => !s.Name.Contains("Distance", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            foreach (var name in names)
-            {
-                var hit = sensors.FirstOrDefault(s => s.Name == name);
-                if (hit != null) return hit;
-            }
-            if (fallbackMax && sensors.Count > 0)
-                return sensors.MaxBy(s => s.Value);
-        }
-        return null;
-    }
+    static ISensor? Pick(IComputer c, HardwareType[] types, SensorType sensorType, bool fallbackMax, params string[] names) =>
+        SensorPicker.Pick(c.Hardware, types, sensorType, fallbackMax, names);
 
     void Tick()
     {
@@ -175,10 +152,10 @@ sealed class MainForm : Form
         UpdateTrayIcon(cpu ?? gpu, cpu.HasValue ? _metrics[0] : _metrics[4]);
 
         if (_log != null)
-            _log.WriteLine(string.Join(',', [DateTime.Now.ToString("s"), .. values.Select(v => v?.ToString("0.0", CultureInfo.InvariantCulture) ?? "")]));
+            _log.WriteLine(Formatting.CsvRow(DateTime.Now, values));
     }
 
-    static string Format(double? v, string unit) => v.HasValue ? $"{v.Value:0} {unit}" : "—";
+    static string Format(double? v, string unit) => Formatting.Format(v, unit);
 
     void UpdateTrayIcon(double? value, Metric m)
     {
@@ -210,7 +187,7 @@ sealed class MainForm : Form
             Directory.CreateDirectory(dir);
             var file = Path.Combine(dir, $"temps-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
             _log = new StreamWriter(file) { AutoFlush = true };
-            _log.WriteLine(string.Join(',', ["time", .. _metrics.Select(m => $"\"{m.Label} ({m.Unit})\"")]));
+            _log.WriteLine(Formatting.CsvHeader(_metrics.Select(m => (m.Label, m.Unit))));
             _status.Text = $"Gravando em {file}";
         }
         else
