@@ -7,6 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>TempMonitor</AssemblyName>
     <RootNamespace>TempMonitor</RootNamespace>
     <!-- Supply chain: lock exact versions (incl. transitive) and fail on known vulnerabilities. -->
@@ -25,6 +27,10 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="TempMonitor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="app.ico" LogicalName="TempMonitor.app.ico" />
   </ItemGroup>
 
   <ItemGroup>
