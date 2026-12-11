@@ -20,6 +20,42 @@ public class LocalizationTests
     public void Every_locale_has_the_same_keys_as_the_original(string code) =>
         Assert.Equal(Keys(CultureInfo.InvariantCulture), Keys(CultureInfo.GetCultureInfo(code)));
 
+    static SortedSet<string> Placeholders(string text) =>
+        new(System.Text.RegularExpressions.Regex.Matches(text, @"\{(\d+)[^}]*\}").Select(m => m.Groups[1].Value),
+            StringComparer.Ordinal);
+
+    [Theory]
+    [MemberData(nameof(Translations))]
+    public void Every_translation_keeps_the_format_placeholders(string code)
+    {
+        var culture = CultureInfo.GetCultureInfo(code);
+        foreach (var key in Keys(CultureInfo.InvariantCulture))
+        {
+            var original = L10n.Resources.GetString(key, CultureInfo.InvariantCulture)!;
+            var translated = L10n.Resources.GetString(key, culture)!;
+            Assert.True(Placeholders(original).SetEquals(Placeholders(translated)),
+                $"'{key}' in '{code}' has placeholders {string.Join(",", Placeholders(translated))}, " +
+                $"expected {string.Join(",", Placeholders(original))}");
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllLanguages))]
+    public void Every_string_is_a_valid_format_string(string code)
+    {
+        var culture = CultureInfo.GetCultureInfo(code);
+        var args = Enumerable.Repeat<object?>("x", 10).ToArray();
+        foreach (var key in Keys(CultureInfo.InvariantCulture))
+        {
+            var text = L10n.Resources.GetString(key, culture)!;
+            if (Placeholders(text).Count == 0) continue;
+            var ex = Record.Exception(() => string.Format(culture, text, args));
+            Assert.True(ex is null, $"'{key}' in '{code}' is not a valid format string: {ex?.Message}");
+        }
+    }
+
+    public static TheoryData<string> AllLanguages() => [.. L10n.Languages.Select(l => l.Code)];
+
     [Fact]
     public void Every_metric_has_a_label() =>
         Assert.All(MainForm.CreateMetrics(), m =>
