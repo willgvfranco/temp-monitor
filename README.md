@@ -3,6 +3,9 @@
 Small Windows app that shows CPU and GPU temperature, load and power draw, with min/max
 tracking, a tray icon showing the current CPU temperature, and optional CSV logging.
 
+Works on any Windows PC: Intel or AMD CPUs, NVIDIA, AMD or Intel GPUs (a dedicated GPU is
+preferred over integrated graphics). Unknown sensor names fall back to the hottest reading.
+
 ## Requirements
 - Windows 10/11, .NET 10 (SDK to build, Desktop Runtime to run)
 - **PawnIO driver** for CPU sensors (one-time, needs admin):

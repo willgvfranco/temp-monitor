@@ -39,14 +39,15 @@ sealed class MainForm : Form
     {
         _metrics =
         [
-            new("CPU temperatura (package)", "°C", c => Pick(c, HardwareType.Cpu, SensorType.Temperature, "CPU Package", "Core Max", "Core Average"), 80, 92),
-            new("CPU núcleo mais quente", "°C", c => Pick(c, HardwareType.Cpu, SensorType.Temperature, "Core Max"), 85, 95),
-            new("CPU uso", "%", c => Pick(c, HardwareType.Cpu, SensorType.Load, "CPU Total"), 70, 90),
-            new("CPU consumo", "W", c => Pick(c, HardwareType.Cpu, SensorType.Power, "CPU Package"), 45, 80),
-            new("GPU temperatura", "°C", c => Pick(c, HardwareType.GpuNvidia, SensorType.Temperature, "GPU Core"), 75, 85),
-            new("GPU hot spot", "°C", c => Pick(c, HardwareType.GpuNvidia, SensorType.Temperature, "GPU Hot Spot"), 85, 100),
-            new("GPU uso", "%", c => Pick(c, HardwareType.GpuNvidia, SensorType.Load, "GPU Core"), 70, 90),
-            new("GPU consumo", "W", c => Pick(c, HardwareType.GpuNvidia, SensorType.Power, "GPU Package", "GPU Power"), 80, 120),
+            // Names cover Intel ("CPU Package", "Core Max") and AMD Ryzen ("Core (Tctl/Tdie)", "Package").
+            new("CPU temperatura (package)", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "CPU Package", "Core (Tctl/Tdie)", "Core (Tctl)", "Core (Tdie)", "Core Max", "Core Average"), 80, 92),
+            new("CPU núcleo mais quente", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "Core Max", "CCDs Max (Tdie)", "Core (Tctl/Tdie)"), 85, 95),
+            new("CPU uso", "%", c => Pick(c, Cpu, SensorType.Load, false, "CPU Total"), 70, 90),
+            new("CPU consumo", "W", c => Pick(c, Cpu, SensorType.Power, false, "CPU Package", "Package"), 45, 80),
+            new("GPU temperatura", "°C", c => Pick(c, Gpus, SensorType.Temperature, true, "GPU Core"), 75, 85),
+            new("GPU hot spot", "°C", c => Pick(c, Gpus, SensorType.Temperature, false, "GPU Hot Spot"), 85, 100),
+            new("GPU uso", "%", c => Pick(c, Gpus, SensorType.Load, false, "GPU Core", "D3D 3D"), 70, 90),
+            new("GPU consumo", "W", c => Pick(c, Gpus, SensorType.Power, false, "GPU Package", "GPU Power", "GPU Core"), 80, 120),
         ];
         _min = new double?[_metrics.Count];
         _max = new double?[_metrics.Count];
@@ -105,18 +106,34 @@ sealed class MainForm : Form
         Tick();
     }
 
-    static ISensor? Pick(IComputer c, HardwareType type, SensorType sensorType, params string[] names)
+    static readonly HardwareType[] Cpu = [HardwareType.Cpu];
+
+    // Dedicated GPUs first, so a laptop with NVIDIA/AMD + integrated graphics shows the dedicated one.
+    static readonly HardwareType[] Gpus = [HardwareType.GpuNvidia, HardwareType.GpuAmd, HardwareType.GpuIntel];
+
+    /// <summary>
+    /// Finds a sensor by name, trying each hardware type in order. With <paramref name="fallbackMax"/>,
+    /// when no name matches it takes the hottest sensor of that kind (covers chips with unknown names).
+    /// </summary>
+    static ISensor? Pick(IComputer c, HardwareType[] types, SensorType sensorType, bool fallbackMax, params string[] names)
     {
-        var sensors = c.Hardware.Where(h => h.HardwareType == type)
-            .SelectMany(h => h.Sensors.Concat(h.SubHardware.SelectMany(s => s.Sensors)))
-            .Where(s => s.SensorType == sensorType)
-            // Without the PawnIO driver, CPU power reads as a fake 0 W: treat it as missing.
-            .Where(s => sensorType != SensorType.Power || s.Value > 0)
-            .ToList();
-        foreach (var name in names)
+        foreach (var type in types)
         {
-            var hit = sensors.FirstOrDefault(s => s.Name == name && s.Value.HasValue);
-            if (hit != null) return hit;
+            var sensors = c.Hardware.Where(h => h.HardwareType == type)
+                .SelectMany(h => h.Sensors.Concat(h.SubHardware.SelectMany(s => s.Sensors)))
+                .Where(s => s.SensorType == sensorType && s.Value.HasValue)
+                // Without the PawnIO driver, CPU power reads as a fake 0 W: treat it as missing.
+                .Where(s => sensorType != SensorType.Power || s.Value > 0)
+                // Intel's "Distance to TjMax" is a margin, not a temperature.
+                .Where(s => !s.Name.Contains("Distance", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            foreach (var name in names)
+            {
+                var hit = sensors.FirstOrDefault(s => s.Name == name);
+                if (hit != null) return hit;
+            }
+            if (fallbackMax && sensors.Count > 0)
+                return sensors.MaxBy(s => s.Value);
         }
         return null;
     }

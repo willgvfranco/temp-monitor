@@ -3,7 +3,8 @@
 Monitor de temperatura leve para Windows (CPU/GPU), alternativa ao Alienware Command Center.
 
 ## Contexto
-- Máquina alvo: Alienware, i7-12700H + RTX 3070 Ti Laptop.
+- Funciona em qualquer PC Windows: CPU Intel/AMD, GPU NVIDIA/AMD/Intel (dedicada tem prioridade).
+- Testado em: Alienware, i7-12700H + RTX 3070 Ti Laptop.
 - Lê sensores via [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (NuGet).
 - Temperatura do CPU precisa de admin + driver **PawnIO** instalado. GPU NVIDIA funciona sem isso.
 - Repo: https://github.com/willgvfranco/temp-monitor
