@@ -9,6 +9,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>TempMonitor</AssemblyName>
     <RootNamespace>TempMonitor</RootNamespace>
+    <!-- Supply chain: lock exact versions (incl. transitive) and fail on known vulnerabilities. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
   </PropertyGroup>
 
   <!-- The test project lives under tests/: keep its sources out of the app. -->
@@ -23,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
   </ItemGroup>
 
 </Project>

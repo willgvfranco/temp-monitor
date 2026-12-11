@@ -103,7 +103,7 @@ sealed class MainForm : Form
         _tray.ContextMenuStrip.Items.Add("Sair", null, (_, _) => Close());
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
 
-        // Open() can throw (driver blocked, no rights); keep the window up and say why instead of crashing.
+        // Open() can throw (no admin rights, missing/blocked driver): keep running with whatever sensors are readable.
         try { _computer.Open(); }
         catch (Exception ex) { _openError = $"Falha ao abrir os sensores: {ex.Message}"; }
         _timer.Interval = IntervalMs;
@@ -122,7 +122,7 @@ sealed class MainForm : Form
     {
         foreach (var hw in _computer.Hardware)
         {
-            // A single flaky sensor read must not kill the timer (an unhandled exception here ends the app).
+            // A single flaky sensor read (driver hiccup, device removed) must not kill the timer.
             try
             {
                 hw.Update();
@@ -162,17 +162,8 @@ sealed class MainForm : Form
         if (_log != null)
         {
             try { _log.WriteLine(Formatting.CsvRow(DateTime.Now, values)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StopLogWithError(ex); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StopLog($"CSV parado: {ex.Message}"); }
         }
-    }
-
-    // Disk full, file removed, OneDrive lock...: stop logging instead of crashing the timer.
-    void StopLogWithError(Exception ex)
-    {
-        _log?.Dispose();
-        _log = null;
-        _logBox.Checked = false;
-        MessageBox.Show(this, $"Não foi possível gravar o CSV: {ex.Message}", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     static string Format(double? v, string unit) => Formatting.Format(v, unit);
@@ -211,20 +202,37 @@ sealed class MainForm : Form
             if (_log != null) return;
             try
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TempMonitor");
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (string.IsNullOrEmpty(docs)) throw new IOException("pasta Documentos não encontrada");
+                var dir = Path.Combine(docs, "TempMonitor");
                 Directory.CreateDirectory(dir);
                 var file = Path.Combine(dir, $"temps-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
-                _log = new StreamWriter(file) { AutoFlush = true };
+                // CreateNew: never overwrite or follow an existing file with the same name.
+                _log = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
                 _log.WriteLine(Formatting.CsvHeader(_metrics.Select(m => (m.Label, m.Unit))));
                 _status.Text = $"Gravando em {file}";
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StopLogWithError(ex); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                StopLog($"Não foi possível gravar o CSV: {ex.Message}");
+            }
         }
         else
         {
             _log?.Dispose();
             _log = null;
         }
+    }
+
+    // Disk full, file removed, OneDrive lock...: stop logging instead of crashing the timer.
+    void StopLog(string message)
+    {
+        try { _log?.Dispose(); } catch (Exception) { }
+        _log = null;
+        _logBox.Checked = false; // re-enters ToggleLog, which is a no-op now that _log is null
+        _status.Text = message;
+        // The status line is rewritten every tick, so also tell the user explicitly.
+        MessageBox.Show(this, message, "Temp Monitor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     void ShowFromTray()
