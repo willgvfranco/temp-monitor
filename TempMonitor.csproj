@@ -11,6 +11,17 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>TempMonitor</AssemblyName>
     <RootNamespace>TempMonitor</RootNamespace>
+    <!-- Package and assembly metadata (shown in the exe's file properties). -->
+    <Product>Temp Monitor</Product>
+    <AssemblyTitle>Temp Monitor</AssemblyTitle>
+    <Description>Lightweight Windows CPU and GPU temperature monitor with tray icon, min/max tracking and CSV logging.</Description>
+    <Version>1.0.0</Version>
+    <Authors>William Franco</Authors>
+    <Copyright>Copyright (c) 2026 William Franco</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl></RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Supply chain: lock exact versions (incl. transitive) and fail on known vulnerabilities. -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAudit>true</NuGetAudit>
