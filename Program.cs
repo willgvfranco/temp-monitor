@@ -33,6 +33,7 @@ sealed class MainForm : Form
     readonly double?[] _min;
     readonly double?[] _max;
     StreamWriter? _log;
+    string? _openError;
     Font? _bold;
 
     public MainForm()
@@ -99,7 +100,15 @@ sealed class MainForm : Form
         _tray.ContextMenuStrip.Items.Add("Sair", null, (_, _) => Close());
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
 
-        _computer.Open();
+        try
+        {
+            _computer.Open();
+        }
+        catch (Exception ex)
+        {
+            // No admin rights or missing/blocked driver: keep running with whatever sensors are readable.
+            _openError = ex.Message;
+        }
         _timer.Interval = IntervalMs;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -142,8 +151,13 @@ sealed class MainForm : Form
     {
         foreach (var hw in _computer.Hardware)
         {
-            hw.Update();
-            foreach (var sub in hw.SubHardware) sub.Update();
+            // One failing sensor (driver hiccup, device removed) must not kill the whole app.
+            try
+            {
+                hw.Update();
+                foreach (var sub in hw.SubHardware) sub.Update();
+            }
+            catch (Exception) { }
         }
 
         var values = new double?[_metrics.Count];
@@ -168,14 +182,25 @@ sealed class MainForm : Form
 
         double? cpu = values[0];
         double? gpu = values[4];
-        _status.Text = cpu.HasValue
+        _status.Text = _openError != null
+            ? $"Falha ao abrir os sensores: {_openError}"
+            : cpu.HasValue
             ? $"Atualiza a cada {IntervalMs / 1000}s · {DateTime.Now:HH:mm:ss}"
             : "Sem temperatura do CPU: instale o driver PawnIO (veja o README) e rode como admin.";
         _tray.Text = $"CPU {Format(cpu, "°C")} · GPU {Format(gpu, "°C")}";
         UpdateTrayIcon(cpu ?? gpu, cpu.HasValue ? _metrics[0] : _metrics[4]);
 
         if (_log != null)
-            _log.WriteLine(string.Join(',', [DateTime.Now.ToString("s"), .. values.Select(v => v?.ToString("0.0", CultureInfo.InvariantCulture) ?? "")]));
+        {
+            try
+            {
+                _log.WriteLine(string.Join(',', [DateTime.Now.ToString("s"), .. values.Select(v => v?.ToString("0.0", CultureInfo.InvariantCulture) ?? "")]));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                StopLog($"CSV parado: {ex.Message}");
+            }
+        }
     }
 
     static string Format(double? v, string unit) => v.HasValue ? $"{v.Value:0} {unit}" : "—";
@@ -206,18 +231,39 @@ sealed class MainForm : Form
     {
         if (_logBox.Checked)
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "TempMonitor");
-            Directory.CreateDirectory(dir);
-            var file = Path.Combine(dir, $"temps-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
-            _log = new StreamWriter(file) { AutoFlush = true };
-            _log.WriteLine(string.Join(',', ["time", .. _metrics.Select(m => $"\"{m.Label} ({m.Unit})\"")]));
-            _status.Text = $"Gravando em {file}";
+            if (_log != null) return;
+            try
+            {
+                var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+                if (string.IsNullOrEmpty(docs)) throw new IOException("pasta Documentos não encontrada");
+                var dir = Path.Combine(docs, "TempMonitor");
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, $"temps-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
+                // CreateNew: never overwrite or follow an existing file with the same name.
+                _log = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
+                _log.WriteLine(string.Join(',', ["time", .. _metrics.Select(m => $"\"{m.Label} ({m.Unit})\"")]));
+                _status.Text = $"Gravando em {file}";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                StopLog($"Não foi possível gravar o CSV: {ex.Message}");
+            }
         }
         else
         {
             _log?.Dispose();
             _log = null;
         }
+    }
+
+    void StopLog(string message)
+    {
+        try { _log?.Dispose(); } catch (Exception) { }
+        _log = null;
+        _logBox.Checked = false; // re-enters ToggleLog, which is a no-op now that _log is null
+        _status.Text = message;
+        // The status line is rewritten every tick, so also tell the user explicitly.
+        MessageBox.Show(this, message, "Temp Monitor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     void ShowFromTray()
