@@ -1,14 +1,43 @@
-node_modules
-dist
-build
-.env
-.env.*
-!.env.example
-*.log
-.DS_Store
-.claude/settings.local.json
-__pycache__/
-.venv/
+# .NET build output
 bin/
 obj/
 publish/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+*.pdb
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.rsuser
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+*.pfx
+*.snk
+.claude/settings.local.json
+
+# Logs and OS noise
+*.log
+TestResults/
+Thumbs.db
+.DS_Store
+
+# Engage temp files
+.engage-tmp/
