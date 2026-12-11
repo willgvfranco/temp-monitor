@@ -11,6 +11,17 @@
     <RootNamespace>TempMonitor</RootNamespace>
   </PropertyGroup>
 
+  <!-- The test project lives under tests/: keep its sources out of the app. -->
+  <ItemGroup>
+    <Compile Remove="tests/**" />
+    <EmbeddedResource Remove="tests/**" />
+    <None Remove="tests/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="TempMonitor.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
