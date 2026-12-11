@@ -1,3 +1,5 @@
+**English** · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
+
 # temp-monitor
 
 Small Windows app that shows CPU and GPU temperature, load and power draw, with min/max
@@ -27,6 +29,12 @@ dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile
 Then run `publish\TempMonitor.exe`.
 
 ## Usage
-- Minimize → goes to the tray. Double-click the tray icon to reopen; right-click → Sair to quit.
+- Minimize → goes to the tray. Double-click the tray icon to reopen; right-click → Exit to quit.
 - Tray icon color: green = ok, orange = warm, red = hot.
-- "Gravar CSV" writes one line per second to `Documents\TempMonitor\`.
+- "Log to CSV" writes one line per second to `Documents\TempMonitor\`. Column names are the
+  same in every language.
+
+## Languages
+The interface is available in Português (Brasil), English and Русский. It follows the Windows
+display language on first run (Português (Brasil) when that language isn't supported); change it
+with the **Language** selector at the bottom of the window. The choice is remembered.
