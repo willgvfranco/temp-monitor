@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="table.a11yName" xml:space="preserve">
+    <value>Sensors</value>
+  </data>
+  <data name="table.a11yRow" xml:space="preserve">
+    <value>{0} {1}: {2} (min {3}, max {4})</value>
+  </data>
+  <data name="table.header.sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="table.header.now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="table.header.min" xml:space="preserve">
+    <value>Min</value>
+  </data>
+  <data name="table.header.max" xml:space="preserve">
+    <value>Max</value>
+  </data>
+  <data name="metric.cpuTemp" xml:space="preserve">
+    <value>Temperature (package)</value>
+  </data>
+  <data name="metric.cpuHottestCore" xml:space="preserve">
+    <value>Hottest core</value>
+  </data>
+  <data name="metric.cpuLoad" xml:space="preserve">
+    <value>Load</value>
+  </data>
+  <data name="metric.cpuPower" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="metric.gpuTemp" xml:space="preserve">
+    <value>Temperature</value>
+  </data>
+  <data name="metric.gpuHotSpot" xml:space="preserve">
+    <value>Hot spot</value>
+  </data>
+  <data name="metric.gpuLoad" xml:space="preserve">
+    <value>Load</value>
+  </data>
+  <data name="metric.gpuPower" xml:space="preserve">
+    <value>Power</value>
+  </data>
+  <data name="hardware.cpuNotDetected" xml:space="preserve">
+    <value>not detected</value>
+  </data>
+  <data name="hardware.gpuNotDetected" xml:space="preserve">
+    <value>not detected</value>
+  </data>
+  <data name="toolbar.resetMinMax" xml:space="preserve">
+    <value>Reset min/max</value>
+  </data>
+  <data name="toolbar.alwaysOnTop" xml:space="preserve">
+    <value>Always on top</value>
+  </data>
+  <data name="toolbar.logCsv" xml:space="preserve">
+    <value>Log to CSV</value>
+  </data>
+  <data name="settings.language.label" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="tray.open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="tray.exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="notice.noSensors.title" xml:space="preserve">
+    <value>No sensors found</value>
+  </data>
+  <data name="notice.noSensors.body" xml:space="preserve">
+    <value>We couldn&apos;t read the CPU or the GPU on this PC. Install the PawnIO driver and run the app as administrator.</value>
+  </data>
+  <data name="notice.noCpu.title" xml:space="preserve">
+    <value>CPU temperature unavailable</value>
+  </data>
+  <data name="notice.noCpu.body" xml:space="preserve">
+    <value>Windows only exposes this sensor when the PawnIO driver is installed and the app runs as administrator. The GPU keeps working.</value>
+  </data>
+  <data name="notice.copyCommand" xml:space="preserve">
+    <value>Copy install command</value>
+  </data>
+  <data name="notice.copied" xml:space="preserve">
+    <value>Copied! Paste it into PowerShell running as administrator.</value>
+  </data>
+  <data name="status.sensorsFailed" xml:space="preserve">
+    <value>Couldn&apos;t open the sensors: {0}</value>
+  </data>
+  <data name="status.logging" xml:space="preserve">
+    <value>Logging CSV to {0}</value>
+  </data>
+  <data name="status.updated" xml:space="preserve">
+    <value>Updated at {0} · every {1}s</value>
+  </data>
+  <data name="status.logStopped" xml:space="preserve">
+    <value>CSV logging stopped: {0}</value>
+  </data>
+  <data name="status.logFailed" xml:space="preserve">
+    <value>Couldn&apos;t write the CSV: {0}</value>
+  </data>
+  <data name="error.documentsNotFound" xml:space="preserve">
+    <value>Documents folder not found</value>
+  </data>
+</root>

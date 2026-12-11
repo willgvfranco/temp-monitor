@@ -1,6 +1,5 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using LibreHardwareMonitor.Hardware;
 using Microsoft.Win32;
@@ -17,12 +16,20 @@ static class Program
 #pragma warning disable WFO5001
         Application.SetColorMode(SystemColorMode.System);
 #pragma warning restore WFO5001
+        L10n.Init();
         Application.Run(new MainForm());
     }
 }
 
-/// <summary>One line in the table: how to find the sensor and how to show it.</summary>
-record Metric(string Label, string Unit, Func<IComputer, ISensor?> Find, double Warn, double Hot);
+/// <summary>
+/// One line in the table: how to find the sensor and how to show it. <paramref name="Label"/> is the
+/// stable name used as the CSV column: it never changes with the UI language, so logs and scripts keep working.
+/// </summary>
+record Metric(string Key, string Label, string Unit, Func<IComputer, ISensor?> Find, double Warn, double Hot)
+{
+    /// <summary>Row label in the active language (the section header already says CPU/GPU).</summary>
+    public string DisplayName => L10n.T("metric." + Key);
+}
 
 /// <summary>
 /// Design tokens: every color the UI paints comes from here. Values follow GitHub Primer and
@@ -81,13 +88,19 @@ sealed class MainForm : Form
     readonly Label _status = new();
     readonly FlowLayoutPanel _bottom = new();
     readonly CheckBox _logBox = new();
+    readonly Button _reset = new();
+    readonly CheckBox _topBox = new();
+    readonly Label _languageLabel = new();
+    readonly ComboBox _languageBox = new();
+    readonly ToolStripMenuItem _trayOpen = new();
+    readonly ToolStripMenuItem _trayExit = new();
     readonly NotifyIcon _tray = new();
     readonly System.Windows.Forms.Timer _timer = new();
     readonly List<Metric> _metrics;
     readonly double?[] _min;
     readonly double?[] _max;
     StreamWriter? _log;
-    string? _openError;
+    string? _openError; // exception message; formatted in the active language when shown
     string? _logFile;
     Theme _theme = Theme.FromSystem();
 
@@ -95,14 +108,14 @@ sealed class MainForm : Form
     internal static List<Metric> CreateMetrics() =>
         [
             // Names cover Intel ("CPU Package", "Core Max") and AMD Ryzen ("Core (Tctl/Tdie)", "Package").
-            new("CPU temperatura (package)", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "CPU Package", "Core (Tctl/Tdie)", "Core (Tctl)", "Core (Tdie)", "Core Max", "Core Average"), 80, 92),
-            new("CPU núcleo mais quente", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "Core Max", "CCDs Max (Tdie)", "Core (Tctl/Tdie)"), 85, 95),
-            new("CPU uso", "%", c => Pick(c, Cpu, SensorType.Load, false, "CPU Total"), 70, 90),
-            new("CPU consumo", "W", c => Pick(c, Cpu, SensorType.Power, false, "CPU Package", "Package"), 45, 80),
-            new("GPU temperatura", "°C", c => Pick(c, Gpus, SensorType.Temperature, true, "GPU Core"), 75, 85),
-            new("GPU hot spot", "°C", c => Pick(c, Gpus, SensorType.Temperature, false, "GPU Hot Spot"), 85, 100),
-            new("GPU uso", "%", c => Pick(c, Gpus, SensorType.Load, false, "GPU Core", "D3D 3D"), 70, 90),
-            new("GPU consumo", "W", c => Pick(c, Gpus, SensorType.Power, false, "GPU Package", "GPU Power", "GPU Core"), 80, 120),
+            new("cpuTemp", "CPU temperatura (package)", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "CPU Package", "Core (Tctl/Tdie)", "Core (Tctl)", "Core (Tdie)", "Core Max", "Core Average"), 80, 92),
+            new("cpuHottestCore", "CPU núcleo mais quente", "°C", c => Pick(c, Cpu, SensorType.Temperature, true, "Core Max", "CCDs Max (Tdie)", "Core (Tctl/Tdie)"), 85, 95),
+            new("cpuLoad", "CPU uso", "%", c => Pick(c, Cpu, SensorType.Load, false, "CPU Total"), 70, 90),
+            new("cpuPower", "CPU consumo", "W", c => Pick(c, Cpu, SensorType.Power, false, "CPU Package", "Package"), 45, 80),
+            new("gpuTemp", "GPU temperatura", "°C", c => Pick(c, Gpus, SensorType.Temperature, true, "GPU Core"), 75, 85),
+            new("gpuHotSpot", "GPU hot spot", "°C", c => Pick(c, Gpus, SensorType.Temperature, false, "GPU Hot Spot"), 85, 100),
+            new("gpuLoad", "GPU uso", "%", c => Pick(c, Gpus, SensorType.Load, false, "GPU Core", "D3D 3D"), 70, 90),
+            new("gpuPower", "GPU consumo", "W", c => Pick(c, Gpus, SensorType.Power, false, "GPU Package", "GPU Power", "GPU Core"), 80, 120),
         ];
 
     public MainForm()
@@ -128,15 +141,32 @@ sealed class MainForm : Form
         _bottom.AutoSize = true;
         _bottom.WrapContents = true;
         _bottom.Padding = new Padding(Space.Sm, Space.Xs, Space.Sm, 0);
-        var reset = new Button { Text = "Zerar mín/máx", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(Space.Md, Space.Xs + 2, Space.Md, Space.Xs + 2), Margin = new Padding(Space.Xs) };
-        reset.Click += (_, _) => { Array.Clear(_min); Array.Clear(_max); };
-        var top = new CheckBox { Text = "Sempre no topo", AutoSize = true, Margin = new Padding(Space.Md, Space.Md, 0, 0) };
-        top.CheckedChanged += (_, _) => TopMost = top.Checked;
-        _logBox.Text = "Gravar CSV";
+        _reset.AutoSize = true;
+        _reset.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        _reset.Padding = new Padding(Space.Md, Space.Xs + 2, Space.Md, Space.Xs + 2);
+        _reset.Margin = new Padding(Space.Xs);
+        _reset.Click += (_, _) => { Array.Clear(_min); Array.Clear(_max); };
+        _topBox.AutoSize = true;
+        _topBox.Margin = new Padding(Space.Md, Space.Md, 0, 0);
+        _topBox.CheckedChanged += (_, _) => TopMost = _topBox.Checked;
         _logBox.AutoSize = true;
         _logBox.Margin = new Padding(Space.Md, Space.Md, 0, 0);
         _logBox.CheckedChanged += (_, _) => ToggleLog();
-        _bottom.Controls.AddRange([reset, top, _logBox]);
+
+        // Language option: each language in its own name; the choice is saved for the next start.
+        _languageLabel.AutoSize = true;
+        _languageLabel.Margin = new Padding(Space.Md, Space.Md, 0, 0);
+        _languageBox.DropDownStyle = ComboBoxStyle.DropDownList;
+        _languageBox.Width = 190; // fits "Português (Brasil)" plus the drop-down arrow
+        _languageBox.Margin = new Padding(Space.Xs, Space.Sm, Space.Xs, Space.Xs);
+        _languageBox.DisplayMember = nameof(L10n.Language.NativeName);
+        _languageBox.Items.AddRange(L10n.Languages);
+        _languageBox.SelectedItem = L10n.Languages.FirstOrDefault(l => l.Code == L10n.Culture.Name);
+        _languageBox.SelectionChangeCommitted += (_, _) =>
+        {
+            if (_languageBox.SelectedItem is L10n.Language l) L10n.Set(l.Code);
+        };
+        _bottom.Controls.AddRange([_reset, _topBox, _logBox, _languageLabel, _languageBox]);
 
         _status.Dock = DockStyle.Bottom;
         _status.AutoSize = false;
@@ -162,8 +192,9 @@ sealed class MainForm : Form
         _tray.Text = "Temp Monitor";
         _tray.DoubleClick += (_, _) => ShowFromTray();
         _tray.ContextMenuStrip = new ContextMenuStrip();
-        _tray.ContextMenuStrip.Items.Add("Abrir", null, (_, _) => ShowFromTray());
-        _tray.ContextMenuStrip.Items.Add("Sair", null, (_, _) => Close());
+        _trayOpen.Click += (_, _) => ShowFromTray();
+        _trayExit.Click += (_, _) => Close();
+        _tray.ContextMenuStrip.Items.AddRange([_trayOpen, _trayExit]);
         Resize += (_, _) => { if (WindowState == FormWindowState.Minimized) Hide(); };
 
         ApplyTheme(_theme);
@@ -171,10 +202,9 @@ sealed class MainForm : Form
 
         // Open() can throw (no admin rights, missing/blocked driver): keep running with whatever sensors are readable.
         try { _computer.Open(); }
-        catch (Exception ex) { _openError = $"Falha ao abrir os sensores: {ex.Message}"; }
-        _table.SetSections(
-            HardwareName(Cpu) ?? "não detectado",
-            HardwareName(Gpus) ?? "não detectada");
+        catch (Exception ex) { _openError = ex.Message; }
+        ApplyTexts();
+        L10n.Changed += OnLanguageChanged;
         _timer.Interval = IntervalMs;
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
@@ -194,6 +224,32 @@ sealed class MainForm : Form
         int needed = _table.PreferredHeight + (_notice.Visible ? _notice.Height : 0) + _bottom.Height + _status.Height;
         var area = Screen.FromControl(this).WorkingArea;
         ClientSize = new Size(ClientSize.Width, Math.Min(needed, area.Height - (Height - ClientSize.Height)));
+    }
+
+    /// <summary>Sets every fixed text in the active language (labels drawn each tick are handled by Render).</summary>
+    void ApplyTexts()
+    {
+        _reset.Text = L10n.T("toolbar.resetMinMax");
+        _topBox.Text = L10n.T("toolbar.alwaysOnTop");
+        _logBox.Text = L10n.T("toolbar.logCsv");
+        _languageLabel.Text = L10n.T("settings.language.label");
+        _languageBox.AccessibleName = _languageLabel.Text;
+        _trayOpen.Text = L10n.T("tray.open");
+        _trayExit.Text = L10n.T("tray.exit");
+        _table.AccessibleName = L10n.T("table.a11yName");
+        _table.SetSections(
+            HardwareName(Cpu) ?? L10n.T("hardware.cpuNotDetected"),
+            HardwareName(Gpus) ?? L10n.T("hardware.gpuNotDetected"));
+    }
+
+    void OnLanguageChanged()
+    {
+        int before = _bottom.Height + (_notice.Visible ? _notice.Height : 0);
+        ApplyTexts();
+        Tick();
+        PerformLayout();
+        // Longer languages can wrap the bottom bar or the notice: grow so no row gets clipped.
+        if (_bottom.Height + (_notice.Visible ? _notice.Height : 0) > before) FitHeight();
     }
 
     static readonly HardwareType[] Cpu = SensorPicker.Cpu;
@@ -240,7 +296,7 @@ sealed class MainForm : Form
         if (_log != null)
         {
             try { _log.WriteLine(Formatting.CsvRow(DateTime.Now, values)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StopLog($"CSV parado: {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { StopLog(L10n.T("status.logStopped", ex.Message)); }
         }
     }
 
@@ -249,7 +305,7 @@ sealed class MainForm : Form
     {
         _table.SetRows(_metrics.Select((m, i) => new SensorTable.Row(
             Section: i < 4 ? 0 : 1,
-            Label: ShortLabel(m.Label),
+            Label: m.DisplayName,
             Now: Format(values[i], m.Unit),
             Min: Format(_min[i], m.Unit),
             Max: Format(_max[i], m.Unit),
@@ -260,29 +316,26 @@ sealed class MainForm : Form
         double? gpu = values[4];
         if (values.All(v => v is null))
             _notice.ShowMessage(
-                "Nenhum sensor encontrado",
-                "Não conseguimos ler CPU nem GPU neste PC. Instale o driver PawnIO e abra o app como administrador.",
-                "Copiar comando de instalação", CopyPawnIoCommand);
+                L10n.T("notice.noSensors.title"),
+                L10n.T("notice.noSensors.body"),
+                L10n.T("notice.copyCommand"), CopyPawnIoCommand);
         else if (!cpu.HasValue)
             _notice.ShowMessage(
-                "Temperatura do CPU indisponível",
-                "O Windows só libera esse sensor com o driver PawnIO instalado e o app rodando como administrador. A GPU continua funcionando.",
-                "Copiar comando de instalação", CopyPawnIoCommand);
+                L10n.T("notice.noCpu.title"),
+                L10n.T("notice.noCpu.body"),
+                L10n.T("notice.copyCommand"), CopyPawnIoCommand);
         else
             _notice.Visible = false;
 
-        _status.Text = _openError ?? (_logFile != null
-            ? $"Gravando CSV em {_logFile}"
-            : $"Atualizado às {DateTime.Now:HH:mm:ss} · a cada {IntervalMs / 1000}s");
-        _tray.Text = $"CPU {Format(cpu, "°C")} · GPU {Format(gpu, "°C")}";
+        _status.Text = _openError != null
+            ? L10n.T("status.sensorsFailed", _openError)
+            : _logFile != null
+                ? L10n.T("status.logging", _logFile)
+                : L10n.T("status.updated", DateTime.Now.ToString("T", L10n.Culture), IntervalMs / 1000);
+        // Same in every language; the tray tooltip is capped at 63 characters.
+        var tip = $"CPU {Format(cpu, "°C")} · GPU {Format(gpu, "°C")}";
+        _tray.Text = tip.Length > 63 ? tip[..63] : tip;
         UpdateTrayIcon(cpu ?? gpu, cpu.HasValue ? _metrics[0] : _metrics[4]);
-    }
-
-    /// <summary>"CPU núcleo mais quente" → "Núcleo mais quente" (the section header already says CPU/GPU).</summary>
-    static string ShortLabel(string label)
-    {
-        var s = label.StartsWith("CPU ") || label.StartsWith("GPU ") ? label[4..] : label;
-        return s.Length > 0 ? char.ToUpper(s[0], CultureInfo.CurrentCulture) + s[1..] : s;
     }
 
     bool CopyPawnIoCommand()
@@ -348,7 +401,7 @@ sealed class MainForm : Form
             try
             {
                 var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-                if (string.IsNullOrEmpty(docs)) throw new IOException("pasta Documentos não encontrada");
+                if (string.IsNullOrEmpty(docs)) throw new IOException(L10n.T("error.documentsNotFound"));
                 var dir = Path.Combine(docs, "TempMonitor");
                 Directory.CreateDirectory(dir);
                 var file = Path.Combine(dir, $"temps-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
@@ -356,11 +409,11 @@ sealed class MainForm : Form
                 _log = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read)) { AutoFlush = true };
                 _log.WriteLine(Formatting.CsvHeader(_metrics.Select(m => (m.Label, m.Unit))));
                 _logFile = file;
-                _status.Text = $"Gravando CSV em {file}";
+                _status.Text = L10n.T("status.logging", file);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
             {
-                StopLog($"Não foi possível gravar o CSV: {ex.Message}");
+                StopLog(L10n.T("status.logFailed", ex.Message));
             }
         }
         else
@@ -393,6 +446,7 @@ sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        L10n.Changed -= OnLanguageChanged;
         _timer.Stop();
         _log?.Dispose();
         _log = null;
@@ -427,7 +481,6 @@ sealed class SensorTable : Control
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
         AccessibleRole = AccessibleRole.Table;
-        AccessibleName = "Sensores";
     }
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
@@ -447,7 +500,7 @@ sealed class SensorTable : Control
     {
         _rows = rows;
         // Screen readers get the same content the table paints.
-        AccessibleDescription = string.Join("; ", rows.Select(r => $"{SectionTitles[r.Section]} {r.Label}: {r.Now} (mín {r.Min}, máx {r.Max})"));
+        AccessibleDescription = string.Join("; ", rows.Select(r => L10n.T("table.a11yRow", SectionTitles[r.Section], r.Label, r.Now, r.Min, r.Max)));
         Invalidate();
     }
 
@@ -522,10 +575,10 @@ sealed class SensorTable : Control
         int y = card.Top;
 
         // Column headers.
-        TextRenderer.DrawText(g, "Sensor", _small, new Rectangle(left, y, now.Left - left, headerH), t.Muted, Base);
-        TextRenderer.DrawText(g, "Agora", _small, At(now, y, headerH), t.Muted, Right);
-        TextRenderer.DrawText(g, "Mín", _small, At(min, y, headerH), t.Muted, Right);
-        TextRenderer.DrawText(g, "Máx", _small, At(max, y, headerH), t.Muted, Right);
+        TextRenderer.DrawText(g, L10n.T("table.header.sensor"), _small, new Rectangle(left, y, now.Left - left, headerH), t.Muted, Base);
+        TextRenderer.DrawText(g, L10n.T("table.header.now"), _small, At(now, y, headerH), t.Muted, Right);
+        TextRenderer.DrawText(g, L10n.T("table.header.min"), _small, At(min, y, headerH), t.Muted, Right);
+        TextRenderer.DrawText(g, L10n.T("table.header.max"), _small, At(max, y, headerH), t.Muted, Right);
         y += headerH;
         g.DrawLine(line, card.Left, y, card.Right, y);
 
@@ -585,7 +638,7 @@ sealed class Notice : Control
         _action.LinkClicked += (_, _) =>
         {
             if (_onAction?.Invoke() != true) return;
-            _action.Text = "Copiado! Cole no PowerShell como administrador.";
+            _action.Text = L10n.T("notice.copied");
             _revert.Stop(); _revert.Start();
             PerformLayout();
         };
