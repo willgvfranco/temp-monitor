@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="table.a11yName" xml:space="preserve">
+    <value>Sensores</value>
+  </data>
+  <data name="table.a11yRow" xml:space="preserve">
+    <value>{0} {1}: {2} (mín {3}, máx {4})</value>
+  </data>
+  <data name="table.header.sensor" xml:space="preserve">
+    <value>Sensor</value>
+  </data>
+  <data name="table.header.now" xml:space="preserve">
+    <value>Agora</value>
+  </data>
+  <data name="table.header.min" xml:space="preserve">
+    <value>Mín</value>
+  </data>
+  <data name="table.header.max" xml:space="preserve">
+    <value>Máx</value>
+  </data>
+  <data name="metric.cpuTemp" xml:space="preserve">
+    <value>Temperatura (package)</value>
+  </data>
+  <data name="metric.cpuHottestCore" xml:space="preserve">
+    <value>Núcleo mais quente</value>
+  </data>
+  <data name="metric.cpuLoad" xml:space="preserve">
+    <value>Uso</value>
+  </data>
+  <data name="metric.cpuPower" xml:space="preserve">
+    <value>Consumo</value>
+  </data>
+  <data name="metric.gpuTemp" xml:space="preserve">
+    <value>Temperatura</value>
+  </data>
+  <data name="metric.gpuHotSpot" xml:space="preserve">
+    <value>Hot spot</value>
+  </data>
+  <data name="metric.gpuLoad" xml:space="preserve">
+    <value>Uso</value>
+  </data>
+  <data name="metric.gpuPower" xml:space="preserve">
+    <value>Consumo</value>
+  </data>
+  <data name="hardware.cpuNotDetected" xml:space="preserve">
+    <value>não detectado</value>
+  </data>
+  <data name="hardware.gpuNotDetected" xml:space="preserve">
+    <value>não detectada</value>
+  </data>
+  <data name="toolbar.resetMinMax" xml:space="preserve">
+    <value>Zerar mín/máx</value>
+  </data>
+  <data name="toolbar.alwaysOnTop" xml:space="preserve">
+    <value>Sempre no topo</value>
+  </data>
+  <data name="toolbar.logCsv" xml:space="preserve">
+    <value>Gravar CSV</value>
+  </data>
+  <data name="settings.language.label" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="tray.open" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="tray.exit" xml:space="preserve">
+    <value>Sair</value>
+  </data>
+  <data name="notice.noSensors.title" xml:space="preserve">
+    <value>Nenhum sensor encontrado</value>
+  </data>
+  <data name="notice.noSensors.body" xml:space="preserve">
+    <value>Não conseguimos ler CPU nem GPU neste PC. Instale o driver PawnIO e abra o app como administrador.</value>
+  </data>
+  <data name="notice.noCpu.title" xml:space="preserve">
+    <value>Temperatura do CPU indisponível</value>
+  </data>
+  <data name="notice.noCpu.body" xml:space="preserve">
+    <value>O Windows só libera esse sensor com o driver PawnIO instalado e o app rodando como administrador. A GPU continua funcionando.</value>
+  </data>
+  <data name="notice.copyCommand" xml:space="preserve">
+    <value>Copiar comando de instalação</value>
+  </data>
+  <data name="notice.copied" xml:space="preserve">
+    <value>Copiado! Cole no PowerShell como administrador.</value>
+  </data>
+  <data name="status.sensorsFailed" xml:space="preserve">
+    <value>Falha ao abrir os sensores: {0}</value>
+  </data>
+  <data name="status.logging" xml:space="preserve">
+    <value>Gravando CSV em {0}</value>
+  </data>
+  <data name="status.updated" xml:space="preserve">
+    <value>Atualizado às {0} · a cada {1}s</value>
+  </data>
+  <data name="status.logStopped" xml:space="preserve">
+    <value>CSV parado: {0}</value>
+  </data>
+  <data name="status.logFailed" xml:space="preserve">
+    <value>Não foi possível gravar o CSV: {0}</value>
+  </data>
+  <data name="error.documentsNotFound" xml:space="preserve">
+    <value>pasta Documentos não encontrada</value>
+  </data>
+</root>
